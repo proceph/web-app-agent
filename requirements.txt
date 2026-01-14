@@ -1,0 +1,4 @@
+chainlit==2.9.5
+google-cloud-aiplatform>=1.130.0
+python-dotenv
+beautifulsoup4
