@@ -71,9 +71,16 @@ def on_chat_start():
 async def main(message: cl.Message):
     message_history = cl.user_session.get("message_history")
     message_history.append({"role": "user", "content": message.content})
+
+    # Create a new session for each request
+    user_id = cl.user_session.get("user_id")
+    session_details = agent.create_session(user_id=user_id)
+    session_id = session_details["id"]
+    cl.user_session.set("session_id", session_id)
+
     events = agent.stream_query(
-        user_id=cl.user_session.get("user_id"),
-        session_id=cl.user_session.get("session_id"),
+        user_id=user_id,
+        session_id=session_id,
         message=message.content,
     )
 
