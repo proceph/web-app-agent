@@ -85,18 +85,62 @@ async def main(message: cl.Message):
     )
 
     msg = cl.Message(content="")
+    await msg.send()  # Send empty message first to enable streaming
 
-    # Send a response back to the user
+    # Track active steps for nested tool calls
+    active_steps = {}
+
+    # Process all events including tool calls
     for event in events:
-        print(event)
-        # Skip events without content (metadata, state updates, etc.)
-        if "content" not in event:
-            continue
-        parts = event["content"].get("parts", [])
+        print(f"Event received: {event}")
+
+        author = event.get("author", "")
+        content = event.get("content", {})
+        parts = content.get("parts", []) if content else []
+
         for part in parts:
-            print(part)
-            if "text" in part:
+            # Handle function calls (tool invocations)
+            if "function_call" in part:
+                func_call = part["function_call"]
+                func_name = func_call.get("name", "unknown_tool")
+                func_args = func_call.get("args", {})
+
+                # Create a step for this tool call
+                step = cl.Step(name=func_name, type="tool")
+                step.input = str(func_args)
+                await step.send()
+                active_steps[func_name] = step
+
+            # Handle function responses (tool results)
+            elif "function_response" in part:
+                func_response = part["function_response"]
+                func_name = func_response.get("name", "unknown_tool")
+                response_data = func_response.get("response", {})
+
+                # Update the corresponding step with the result
+                if func_name in active_steps:
+                    step = active_steps[func_name]
+                    step.output = str(response_data)[:1000]  # Limit output size
+                    await step.update()
+                    del active_steps[func_name]
+                else:
+                    # Create a new step if we don't have one
+                    step = cl.Step(name=f"{func_name} (result)", type="tool")
+                    step.output = str(response_data)[:1000]
+                    await step.send()
+
+            # Handle text content (final response)
+            elif "text" in part:
                 await msg.stream_token(part["text"])
+
+        # Handle events with author but no parts (status updates)
+        if author and not parts:
+            # Show agent thinking/processing status
+            if author not in ["user"]:
+                thinking_step = cl.Step(name=f"Agent: {author}", type="run")
+                thinking_step.output = "Processing..."
+                await thinking_step.send()
+
     msg = convert_img_tags_to_chainlit_images(msg)
     message_history.append({"role": "assistant", "content": msg.content})
     await msg.update()
