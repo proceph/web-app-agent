@@ -31,6 +31,28 @@ if not agent_resource_name:
 agent = agent_engines.get(agent_resource_name)
 
 
+@cl.password_auth_callback
+def auth_callback(username: str, password: str):
+    """
+    Authenticate users with username and password.
+    Returns a User object if authentication is successful, None otherwise.
+    """
+    # Get credentials from environment variables
+    valid_username = os.environ.get("CHAINLIT_USERNAME", "admin")
+    valid_password = os.environ.get("CHAINLIT_PASSWORD")
+
+    if not valid_password:
+        print("Warning: CHAINLIT_PASSWORD not set in environment variables")
+        return None
+
+    if username == valid_username and password == valid_password:
+        return cl.User(
+            identifier=username,
+            metadata={"role": "user", "provider": "credentials"}
+        )
+    return None
+
+
 def convert_img_tags_to_chainlit_images(msg):
     img_list = []
     soup = BeautifulSoup(msg.content, "html.parser")

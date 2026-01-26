@@ -41,8 +41,8 @@ Thumbs.db
 .git/
 .gitignore
 
-# Env files (secrets should be passed via Cloud Run env vars)
-.env
+# Env files (NOTE: .env is included for test purposes, exclude for production)
+# .env
 .env.local
 .env.example
 
